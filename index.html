@@ -60,21 +60,16 @@ label{font-size:13px;color:var(--mu);display:grid;gap:3px}
   </div>
   <div class="row tools">
     <input type="search" id="q" placeholder="Name, Bemerkung oder Spezifikation suchen">
-    <select id="sort" aria-label="Erste Sortierung">
-      <option value="none">Zuerst nach: Reihenfolge der Liste</option>
-      <option value="notes_asc">Zuerst: Bemerkung A bis Z</option>
-      <option value="notes_desc">Zuerst: Bemerkung Z bis A</option>
-      <option value="notes_present">Zuerst: Mit Bemerkung zuerst</option>
-      <option value="price_asc">Zuerst: Preis aufsteigend</option>
-      <option value="price_desc">Zuerst: Preis absteigend</option>
+    <select id="sort" aria-label="Sortierung nach Bemerkung">
+      <option value="none">Bemerkung: keine Sortierung</option>
+      <option value="notes_asc">Bemerkung: A bis Z</option>
+      <option value="notes_desc">Bemerkung: Z bis A</option>
+      <option value="notes_present">Bemerkung: ausgefüllte zuerst</option>
     </select>
-    <select id="sort2" aria-label="Zweite Sortierung">
-      <option value="none">Danach nach: keine zweite Stufe</option>
-      <option value="notes_asc">Danach: Bemerkung A bis Z</option>
-      <option value="notes_desc">Danach: Bemerkung Z bis A</option>
-      <option value="notes_present">Danach: Mit Bemerkung zuerst</option>
-      <option value="price_asc">Danach: Preis aufsteigend</option>
-      <option value="price_desc">Danach: Preis absteigend</option>
+    <select id="sort2" aria-label="Sortierung nach Preis">
+      <option value="none">Preis: keine Sortierung</option>
+      <option value="price_asc">Preis: aufsteigend</option>
+      <option value="price_desc">Preis: absteigend</option>
     </select>
     <span class="fx">1 EUR = <input type="number" id="rate" step="0.00001" min="0.01" inputmode="decimal"> CHF</span>
   </div>
@@ -115,7 +110,7 @@ const KEY = "wunschliste-v1";
 let S = { folders: ["Allgemein", "Kleidung", "TV's", "Elektronik", "Geschenkideen"], items: [], rate: 0.92135, sort: "none", sort2: "none", folder: "ALL", q: "" };
 try {
   const d = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (d) { if (d.folders && d.folders.length) S.folders = d.folders; S.items = d.items || []; S.rate = d.rate || S.rate; S.sort = d.sort || "none"; S.sort2 = d.sort2 || "none"; }
+  if (d) { if (d.folders && d.folders.length) S.folders = d.folders; S.items = d.items || []; S.rate = d.rate || S.rate; S.sort = /^notes_/.test(d.sort) ? d.sort : "none"; S.sort2 = /^price_/.test(d.sort2) ? d.sort2 : "none"; }
 } catch {}
 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ folders: S.folders, items: S.items, rate: S.rate, sort: S.sort, sort2: S.sort2 })); } catch { toast("Speichern im Browser nicht möglich"); } };
@@ -225,7 +220,7 @@ $("#file").onchange = async e => {
     const folders = Array.isArray(d.folders) ? d.folders.map(String) : [];
     const clean = items.filter(i => i && typeof i === "object" && (i.title || i.url)).map(i => Object.assign({}, i, { id: String(i.id || Date.now() + Math.random().toString(36).slice(2, 7)), title: String(i.title || i.url), folder: String(i.folder || "Allgemein") }));
     const rep = !S.items.length || confirm("Bestehende Liste ersetzen?\nOK = ersetzen, Abbrechen = zusammenführen");
-    if (rep) { S.items = clean; S.folders = folders.length ? folders : ["Allgemein"]; if (d.eurToChfRate > 0) S.rate = d.eurToChfRate; const ok = ["none", "price_asc", "price_desc", "notes_asc", "notes_desc", "notes_present"]; if (ok.includes(d.primarySort)) S.sort = d.primarySort; if (ok.includes(d.secondarySort)) S.sort2 = d.secondarySort; }
+    if (rep) { S.items = clean; S.folders = folders.length ? folders : ["Allgemein"]; if (d.eurToChfRate > 0) S.rate = d.eurToChfRate; S.sort = "none"; S.sort2 = "none"; [d.primarySort, d.secondarySort].forEach(v => { if (/^notes_/.test(v) && S.sort === "none") S.sort = v; else if (/^price_/.test(v) && S.sort2 === "none") S.sort2 = v; }); }
     else { const have = new Set(S.items.map(i => i.id)); clean.filter(i => !have.has(i.id)).forEach(i => S.items.push(i)); folders.forEach(x => { if (!S.folders.includes(x)) S.folders.push(x); }); }
     clean.forEach(i => { if (!S.folders.includes(i.folder)) S.folders.push(i.folder); });
     S.folder = "ALL"; save(); $("#rate").value = S.rate; $("#sort").value = S.sort; $("#sort2").value = S.sort2; render();

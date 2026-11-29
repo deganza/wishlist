@@ -41,9 +41,11 @@ details{margin-top:8px;font-size:14px}summary{cursor:pointer;color:var(--mu)}
 pre{white-space:pre-wrap;font:inherit;margin:6px 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .empty{text-align:center;color:var(--mu);padding:30px 10px}
-#dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px))}
-#dlg[hidden]{display:none}
-#dlg form{background:var(--bg);max-width:560px;margin:0 auto;border-radius:14px;padding:14px;display:grid;gap:10px}
+#dlg,#bm{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px))}
+#dlg[hidden],#bm[hidden]{display:none}
+#dlg form,#bm .box{background:var(--bg);max-width:560px;margin:0 auto;border-radius:14px;padding:14px;display:grid;gap:10px}
+.box p{margin:0;font-size:14px}
+.box textarea{font:12px monospace}
 label{font-size:13px;color:var(--mu);display:grid;gap:3px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:99px;font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -57,6 +59,7 @@ label{font-size:13px;color:var(--mu);display:grid;gap:3px}
     <button id="addBtn" class="primary">Neuer Artikel</button>
     <button id="impBtn">Import</button>
     <button id="expBtn">Export</button>
+    <button id="bmBtn">Lesezeichen</button>
   </div>
   <div class="row tools">
     <input type="search" id="q" placeholder="Name, Bemerkung oder Spezifikation suchen">
@@ -100,6 +103,16 @@ label{font-size:13px;color:var(--mu);display:grid;gap:3px}
       <button type="button" id="del" style="margin-left:auto">Löschen</button>
     </div>
   </form>
+</div>
+<div id="bm" hidden>
+  <div class="box">
+    <h3>Lesezeichen zum Speichern</h3>
+    <p>Mit diesem Lesezeichen liest du Titel, Preis und Bild einer Produktseite aus. Danach öffnet sich die Wunschliste mit vorausgefülltem Formular.</p>
+    <p><b>1.</b> Code kopieren. <b>2.</b> Eine beliebige Seite als Lesezeichen sichern, Name „Zur Wunschliste“. <b>3.</b> Das Lesezeichen bearbeiten und die Adresse durch den Code ersetzen. <b>4.</b> Auf einer Produktseite das Lesezeichen antippen.</p>
+    <p>Auf dem iPhone öffnet sich dabei Safari. Nutze die Wunschliste dort im Safari-Tab statt über das Home-Bildschirm-Symbol, denn beide haben getrennte Speicher.</p>
+    <textarea id="bmCode" rows="4" readonly></textarea>
+    <div class="row"><button id="bmCopy" class="primary">Code kopieren</button><button id="bmClose">Schließen</button></div>
+  </div>
 </div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <div id="toast" role="status"></div>
@@ -239,7 +252,70 @@ $("#expBtn").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
+function grab(B) {
+  var d = document, host = location.hostname, az = /(^|\.)amazon\./i.test(host);
+  var q = function (s) { return d.querySelector(s); };
+  var t = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); };
+  var m = function (n) { var e = q('meta[property="' + n + '"],meta[name="' + n + '"]'); return e && e.content ? e.content.trim() : ""; };
+  var tx = function (s) { var e = q(s); return e ? t(e.textContent) : ""; };
+  var p = "", im = "";
+  if (az) {
+    p = tx("#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen") || tx("#corePrice_desktop_feature_div .a-price .a-offscreen") || tx("#apex_desktop .a-price .a-offscreen") || tx("#price_inside_buybox") || tx("#priceblock_ourprice");
+    var li = q("#landingImage");
+    im = li ? (li.getAttribute("data-old-hires") || li.src) : "";
+  } else {
+    var ld = d.querySelectorAll('script[type="application/ld+json"]');
+    for (var i = 0; i < ld.length && !p; i++) {
+      try {
+        var st = [JSON.parse(ld[i].textContent)];
+        while (st.length && !p) {
+          var n = st.shift();
+          if (!n || typeof n !== "object") continue;
+          if (Array.isArray(n)) { st = st.concat(n); continue; }
+          if (n.offers) { var of = [].concat(n.offers)[0]; if (of && (of.price || of.lowPrice)) p = (of.price || of.lowPrice) + " " + (of.priceCurrency || ""); }
+          for (var k in n) if (n[k] && typeof n[k] === "object") st.push(n[k]);
+        }
+      } catch (e) {}
+    }
+    if (!p && m("product:price:amount")) p = m("product:price:amount") + " " + m("product:price:currency");
+    if (!p) { var ip = q('[itemprop="price"]'); if (ip) p = ip.getAttribute("content") || t(ip.textContent); }
+    if (!p) {
+      var c = d.querySelectorAll('[class*="price" i]');
+      for (var j = 0; j < c.length && !p; j++) {
+        var x = t(c[j].textContent), mm = x.match(/(?:CHF|Fr\.|EUR|€)\s?[0-9][0-9'’.,]*|[0-9][0-9'’.,]*\s?(?:CHF|EUR|€)/i);
+        if (x.length < 60 && mm) p = mm[0];
+      }
+    }
+  }
+  p = t(p);
+  if (p && !/CHF|EUR|€|Fr\./i.test(p)) p += /\.(de|at|fr|it|es|nl)$/i.test(host) ? " EUR" : " CHF";
+  if (!im) im = m("og:image") || m("twitter:image");
+  var o = { url: location.href, title: t((az && tx("#productTitle")) || m("og:title") || tx("h1") || d.title), price: p, image: im, description: t(m("og:description") || m("description")).slice(0, 260) };
+  var h = btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  var w = window.open(B + "#add=" + h, "_blank");
+  if (!w) location.href = B + "#add=" + h;
+}
+function bmCode() { return "javascript:" + encodeURIComponent("(" + grab.toString() + ")(" + JSON.stringify(location.origin + location.pathname) + ")"); }
+$("#bmBtn").onclick = () => { $("#bmCode").value = bmCode(); $("#bm").hidden = false; };
+$("#bmClose").onclick = () => { $("#bm").hidden = true; };
+$("#bmCopy").onclick = async () => { const ta = $("#bmCode"); try { await navigator.clipboard.writeText(ta.value); toast("Code kopiert"); } catch { ta.select(); toast("Bitte den markierten Text kopieren"); } };
+
+function fromHash() {
+  const m = location.hash.match(/^#add=(.+)$/);
+  if (!m) return;
+  try {
+    const o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+    history.replaceState(null, "", location.pathname + location.search);
+    openForm("");
+    const f = $("#form").elements;
+    for (const k of ["title", "price", "url", "image", "description"]) if (o[k]) f[k].value = o[k];
+    const nu = u => { try { const x = new URL(u); return x.origin + x.pathname.replace(/\/$/, ""); } catch { return u; } };
+    if (o.url && S.items.some(i => nu(i.url) === nu(o.url))) toast("Achtung: Dieser Artikel ist schon auf der Liste");
+  } catch { toast("Die Daten der Produktseite konnten nicht gelesen werden"); }
+}
+
 $("#sort").value = S.sort; $("#sort2").value = S.sort2; $("#rate").value = S.rate; render();
+fromHash(); addEventListener("hashchange", fromHash);
 </script>
 </body>
 </html>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wunschliste">
+<title>Wunschliste</title>
+<style>
+:root{--bg:#edf0f3;--card:#fff;--tx:#14202b;--mu:#5d6b78;--ac:#0f766e;--acbg:#d9f0ec;--bd:#d8dee4;--dn:#15803d;--up:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1519;--card:#182027;--tx:#e8eef3;--mu:#93a2b0;--ac:#4fd1c0;--acbg:#12312e;--bd:#28343d;--dn:#4ade80;--up:#f87171;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:10px 14px 8px;border-bottom:1px solid var(--bd)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px;margin:0;flex:1;letter-spacing:-.01em}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+textarea{resize:vertical}
+button,.btn{border:1px solid var(--bd);background:var(--card);padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--tx);cursor:pointer;font-size:15px;display:inline-block}
+.primary{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:600}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.tools{margin-top:8px}
+.tools input[type=search]{flex:2 1 180px}.tools select{flex:1 1 150px}
+.fx{font-size:14px;color:var(--mu)}.fx input{width:90px;display:inline-block;padding:5px 8px}
+.pills{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+.pill{white-space:nowrap;border-radius:99px;padding:6px 12px;font-size:14px}
+.pill.on{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:600}
+main{padding:12px 14px 40px;display:grid;gap:12px;max-width:760px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.top{display:flex;gap:12px}
+.top img{width:84px;height:84px;object-fit:contain;border-radius:8px;background:#fff;flex:none}
+.mid{min-width:0;flex:1}
+h3{margin:0 0 2px;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.price{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.price small{font-size:13px;font-weight:400;color:var(--mu)}
+.chg{font-size:13px}.chg.dn{color:var(--dn)}.chg.up{color:var(--up)}
+.meta{font-size:13px;color:var(--mu)}
+.note{margin:10px 0 0;padding:8px 10px;background:var(--acbg);border-radius:8px;font-size:14px;white-space:pre-wrap}
+details{margin-top:8px;font-size:14px}summary{cursor:pointer;color:var(--mu)}
+pre{white-space:pre-wrap;font:inherit;margin:6px 0 0}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.empty{text-align:center;color:var(--mu);padding:30px 10px}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px))}
+#dlg[hidden]{display:none}
+#dlg form{background:var(--bg);max-width:560px;margin:0 auto;border-radius:14px;padding:14px;display:grid;gap:10px}
+label{font-size:13px;color:var(--mu);display:grid;gap:3px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:99px;font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Wunschliste</h1>
+    <button id="addBtn" class="primary">Neuer Artikel</button>
+    <button id="impBtn">Import</button>
+    <button id="expBtn">Export</button>
+  </div>
+  <div class="row tools">
+    <input type="search" id="q" placeholder="Name, Bemerkung oder Spezifikation suchen">
+    <select id="sort" aria-label="Sortierung">
+      <option value="none">Reihenfolge der Liste</option>
+      <option value="price_asc">Preis aufsteigend</option>
+      <option value="price_desc">Preis absteigend</option>
+      <option value="notes_asc">Bemerkung A bis Z</option>
+      <option value="notes_present">Mit Bemerkung zuerst</option>
+    </select>
+    <span class="fx">1 EUR = <input type="number" id="rate" step="0.00001" min="0.01" inputmode="decimal"> CHF</span>
+  </div>
+  <div class="pills" id="pills"></div>
+</header>
+<main id="list"></main>
+
+<div id="dlg" hidden>
+  <form id="form">
+    <input type="hidden" name="id">
+    <label>Produktname *<input name="title" required></label>
+    <div class="two">
+      <label>Preis (CHF oder EUR)<input name="price" placeholder="1'199.00 CHF oder 249,00 €"></label>
+      <label>Ordner<select name="folder" id="folderSel"></select></label>
+    </div>
+    <label>Shop-Link<input name="url" type="url" placeholder="https://..."></label>
+    <label>Bild-Link<input name="image" type="url" placeholder="https://..."></label>
+    <label>Kurze Beschreibung<textarea name="description" rows="2"></textarea></label>
+    <label>Spezifikationen (eine pro Zeile)<textarea name="specifications" rows="3"></textarea></label>
+    <label>Persönliche Bemerkung<textarea name="notes" rows="2"></textarea></label>
+    <label>YouTube-Link 1<input name="youtube1" type="url"></label>
+    <label>YouTube-Link 2<input name="youtube2" type="url"></label>
+    <label>YouTube-Link 3<input name="youtube3" type="url"></label>
+    <div class="row">
+      <button type="submit" class="primary">Speichern</button>
+      <button type="button" id="cancel">Abbrechen</button>
+      <button type="button" id="newFolder">Neuer Ordner</button>
+      <button type="button" id="del" style="margin-left:auto">Löschen</button>
+    </div>
+  </form>
+</div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const KEY = "wunschliste-v1";
+let S = { folders: ["Allgemein", "Kleidung", "TV's", "Elektronik", "Geschenkideen"], items: [], rate: 0.92135, sort: "none", folder: "ALL", q: "" };
+try {
+  const d = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (d) { if (d.folders && d.folders.length) S.folders = d.folders; S.items = d.items || []; S.rate = d.rate || S.rate; S.sort = d.sort || "none"; }
+} catch {}
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ folders: S.folders, items: S.items, rate: S.rate, sort: S.sort })); } catch { toast("Speichern im Browser nicht möglich"); } };
+let tt;
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2600); }
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+const shopName = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+function num(p) {
+  if (!p || typeof p !== "string") return null;
+  let c = p.replace(/CHF|EUR|FR\./gi, "").replace(/[A-Za-z$£¥₹€]/g, "").replace(/['’\s]/g, "").replace(/\.-/g, ".00").trim();
+  if (!c) return null;
+  const hc = c.includes(","), hd = c.includes(".");
+  if (hc && hd) { c = c.lastIndexOf(",") > c.lastIndexOf(".") ? c.replace(/\./g, "").replace(",", ".") : c.replace(/,/g, ""); }
+  else if (hc) { const a = c.split(","); c = a.length === 2 && a[1].length <= 2 ? c.replace(",", ".") : c.replace(/,/g, ""); }
+  else if (hd) { const a = c.split("."); if (a.length > 2 || (a.length === 2 && a[1].length === 3)) c = c.replace(/\./g, ""); }
+  const n = parseFloat(c);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+const cur = p => /EUR|€/i.test(p || "") ? "EUR" : "CHF";
+const chf = i => { const n = typeof i.numericPrice === "number" ? i.numericPrice : num(i.price); return n == null ? null : (cur(i.price) === "EUR" ? n * S.rate : n); };
+const cmpPrice = dir => (a, b) => { const x = chf(a), y = chf(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return dir * (x - y); };
+
+function card(i) {
+  const u = safeUrl(i.url), c = chf(i);
+  const yt = (i.youtubeLinks && i.youtubeLinks.length ? i.youtubeLinks : [i.youtube1, i.youtube2, i.youtube3]).filter(safeUrl);
+  return `<article class="card"><div class="top">${safeUrl(i.image) ? `<img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<div class="mid"><h3>${esc(i.title)}</h3><div class="price">${esc(i.price || "ohne Preis")}${cur(i.price) === "EUR" && c ? ` <small>≈ ${c.toFixed(2)} CHF</small>` : ""}</div>${i.previousPrice && i.priceChangePct ? `<div class="chg ${i.priceChangePct < 0 ? "dn" : "up"}">vorher ${esc(i.previousPrice)} (${i.priceChangePct > 0 ? "+" : ""}${esc(i.priceChangePct)} %)</div>` : ""}<div class="meta">${esc([i.shop, i.folder].filter(Boolean).join(", "))}</div></div></div>${i.notes ? `<p class="note">${esc(i.notes)}</p>` : ""}${i.description || i.specifications ? `<details><summary>Details</summary>${i.description ? `<p>${esc(i.description)}</p>` : ""}${i.specifications ? `<pre>${esc(i.specifications)}</pre>` : ""}</details>` : ""}<div class="acts">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Zum Shop</a>` : ""}${yt.map((y, n) => `<a class="btn" href="${esc(y)}" target="_blank" rel="noopener">▶ Video ${n + 1}</a>`).join("")}<button data-e="${esc(i.id)}">Bearbeiten</button></div></article>`;
+}
+
+function render() {
+  const cnt = f => S.items.filter(i => i.folder === f).length;
+  $("#pills").innerHTML = [["ALL", "Alle", S.items.length]].concat(S.folders.map(f => [f, f, cnt(f)])).map(([v, l, n]) => `<button class="pill${S.folder === v ? " on" : ""}" data-f="${esc(v)}">${esc(l)} (${n})</button>`).join("");
+  let L = S.items.filter(i => (S.folder === "ALL" || i.folder === S.folder) && (!S.q || [i.title, i.notes, i.specifications, i.description, i.shop].join(" ").toLowerCase().includes(S.q)));
+  if (S.sort === "price_asc") L.sort(cmpPrice(1));
+  else if (S.sort === "price_desc") L.sort(cmpPrice(-1));
+  else if (S.sort === "notes_asc") L.sort((a, b) => (a.notes || "").localeCompare(b.notes || "", "de"));
+  else if (S.sort === "notes_present") L.sort((a, b) => (b.notes ? 1 : 0) - (a.notes ? 1 : 0));
+  $("#list").innerHTML = L.map(card).join("") || `<p class="empty">${S.items.length ? "Keine Treffer in dieser Ansicht." : "Noch keine Artikel. Importiere deine JSON-Datei oder lege einen neuen Artikel an."}</p>`;
+}
+
+function openForm(id) {
+  const it = S.items.find(x => x.id === id) || {};
+  const f = $("#form");
+  $("#folderSel").innerHTML = S.folders.map(x => `<option>${esc(x)}</option>`).join("");
+  for (const k of ["id", "title", "price", "url", "image", "description", "specifications", "notes", "youtube1", "youtube2", "youtube3"]) f.elements[k].value = it[k] || "";
+  f.elements.folder.value = it.folder || (S.folder !== "ALL" ? S.folder : S.folders[0]);
+  $("#del").style.display = it.id ? "" : "none";
+  $("#dlg").hidden = false;
+  f.scrollIntoView();
+}
+
+$("#form").onsubmit = e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  const price = f.price.trim(), n = num(price);
+  const yts = [f.youtube1, f.youtube2, f.youtube3].map(s => s.trim());
+  let it = S.items.find(x => x.id === f.id);
+  if (!it) {
+    it = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), createdAt: new Date().toISOString(), initialPrice: price, initialNumericPrice: n };
+    S.items.unshift(it);
+  } else if (n && it.numericPrice && Math.abs(n - it.numericPrice) >= 0.05) {
+    it.previousPrice = it.price; it.previousNumericPrice = it.numericPrice;
+    it.priceChangePct = +(((n - it.numericPrice) / it.numericPrice) * 100).toFixed(1);
+    it.priceChangedAt = new Date().toISOString();
+  }
+  Object.assign(it, { title: f.title.trim(), price, numericPrice: n, folder: f.folder, url: f.url.trim(), image: f.image.trim(), description: f.description.trim(), specifications: f.specifications.trim(), notes: f.notes.trim(), youtube1: yts[0], youtube2: yts[1], youtube3: yts[2], youtubeLinks: yts.filter(Boolean), shop: shopName(f.url) || it.shop || "" });
+  save(); render(); $("#dlg").hidden = true; toast("Gespeichert");
+};
+$("#cancel").onclick = () => { $("#dlg").hidden = true; };
+$("#del").onclick = () => {
+  const id = $("#form").elements.id.value;
+  if (id && confirm("Diesen Artikel löschen?")) { S.items = S.items.filter(x => x.id !== id); save(); render(); $("#dlg").hidden = true; toast("Gelöscht"); }
+};
+$("#newFolder").onclick = () => {
+  const n = (prompt("Name des neuen Ordners") || "").trim();
+  if (!n) return;
+  if (!S.folders.includes(n)) S.folders.push(n);
+  save(); $("#folderSel").innerHTML = S.folders.map(x => `<option>${esc(x)}</option>`).join(""); $("#folderSel").value = n; render();
+};
+
+$("#addBtn").onclick = () => openForm("");
+$("#list").onclick = e => { const b = e.target.closest("[data-e]"); if (b) openForm(b.dataset.e); };
+$("#pills").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { S.folder = b.dataset.f; render(); } };
+$("#q").oninput = e => { S.q = e.target.value.trim().toLowerCase(); render(); };
+$("#sort").onchange = e => { S.sort = e.target.value; save(); render(); };
+$("#rate").onchange = e => { const r = parseFloat(e.target.value); if (r > 0) { S.rate = r; save(); render(); } };
+
+$("#impBtn").onclick = () => $("#file").click();
+$("#file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    const items = Array.isArray(d) ? d : d.items;
+    if (!Array.isArray(items)) throw 0;
+    const folders = Array.isArray(d.folders) ? d.folders.map(String) : [];
+    const clean = items.filter(i => i && typeof i === "object" && (i.title || i.url)).map(i => Object.assign({}, i, { id: String(i.id || Date.now() + Math.random().toString(36).slice(2, 7)), title: String(i.title || i.url), folder: String(i.folder || "Allgemein") }));
+    const rep = !S.items.length || confirm("Bestehende Liste ersetzen?\nOK = ersetzen, Abbrechen = zusammenführen");
+    if (rep) { S.items = clean; S.folders = folders.length ? folders : ["Allgemein"]; if (d.eurToChfRate > 0) S.rate = d.eurToChfRate; }
+    else { const have = new Set(S.items.map(i => i.id)); clean.filter(i => !have.has(i.id)).forEach(i => S.items.push(i)); folders.forEach(x => { if (!S.folders.includes(x)) S.folders.push(x); }); }
+    clean.forEach(i => { if (!S.folders.includes(i.folder)) S.folders.push(i.folder); });
+    S.folder = "ALL"; save(); $("#rate").value = S.rate; render();
+    toast(clean.length + " Artikel importiert");
+  } catch { toast("Ungültige JSON-Datei: Import abgebrochen"); }
+};
+
+$("#expBtn").onclick = async () => {
+  const body = JSON.stringify({ app: "Universal Wunschliste", schemaVersion: 1, exportedAt: new Date().toISOString(), eurToChfRate: S.rate, primarySort: S.sort, secondarySort: "none", folders: S.folders, items: S.items }, null, 2);
+  const name = "wunschliste-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  const file = new File([body], name, { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+$("#sort").value = S.sort; $("#rate").value = S.rate; render();
+</script>
+</body>
+</html>
